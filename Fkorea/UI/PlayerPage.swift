@@ -137,6 +137,8 @@ struct PlayerPage: View {
                 let shown = playback.language == "off" ? "Off" : Subtitles.language(playback.language)
                 Button { act { playback.nextLanguage() } } label: { small(playback.language == "off" ? "Subtitles off" : shown) }
                     .buttonStyle(.plain).accessibilityLabel("Subtitles").accessibilityValue(shown)
+            } else if playback.noSubtitles {
+                small("No subtitles").opacity(0.5)
             }
             Button { act { playback.nextRate() } } label: { small(rateLabel(playback.rate)) }
             .buttonStyle(.plain).accessibilityLabel("Playback speed").accessibilityValue(rateLabel(playback.rate))

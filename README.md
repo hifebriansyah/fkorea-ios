@@ -6,11 +6,12 @@ The native iPhone and iPad app of [fkorea](https://github.com/hifebriansyah/fkor
 ## What it does
 
 - **List, New and Popular**, like the web page, with how full the server's disk is. Search for dramas.
-- **A drama**: its episodes and the state of each one. Tap one to download it on the server, or to play it when it is there. Download all missing
+- **A drama**: its episodes and the state of each one. Tap one to download it on the server, or to play it, also while it is still downloading. Download all missing
   episodes or only the latest, turn the order around, add it to or remove it from My List.
 - **Player**: turns to landscape. Tap for the controls, double-tap a side for 5 seconds back or forward, pinch to fill the screen. Previous and next
   episode, five speeds, and a countdown to the next episode. Subtitles: tap the language to change it or turn them off; the choice is kept.
   Picture in picture where the device has it (without subtitles).
+  While the episode is downloading you can jump as far as the downloaded part goes.
 - **Remote control** for the web page: tap the cast icon and scan the QR code the page shows, or type its six digits (the simulator has no
   camera). A downloaded episode then plays on the web page.
 - **Downloads**: what is queued and running, and the history.

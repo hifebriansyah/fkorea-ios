@@ -16,15 +16,16 @@ struct FkoreaTests {
         let detail = try read(Detail.self, """
         {"drama":{"id":1,"title":"A","description":"","status":"Completed","country":"South Korea","released":"2021-01-05T00:00:00","inList":true},"episodes":[
         {"id":11,"number":1.0,"sub":1,"job":\(job("done"))},
-        {"id":12,"number":2.0,"sub":1,"job":\(job("downloading", #","done":10485760,"total":20971520,"speed":524288"#))},
+        {"id":12,"number":2.0,"sub":1,"job":\(job("downloading", #","done":10485760,"total":20971520,"speed":524288,"play":"/live/12/index.m3u8""#))},
         {"id":13,"number":3.0,"sub":1,"job":\(job("error"))},
         {"id":14,"number":4.0,"sub":1,"job":\(job("queued"))},
         {"id":15,"number":5.0,"sub":1,"job":\(job("cancelled"))},
         {"id":16,"number":5.5,"sub":1,"job":null}]}
         """)
         #expect(detail.drama.line == "South Korea • 2021 • Completed")
-        #expect(detail.episodes.map(\.status.text) == ["Downloaded • 195.5 MB", "50% • 10.0 MB / 20.0 MB • 512 KB/s", "Error: no video", "Queued", "Tap to download", "Tap to download"])
+        #expect(detail.episodes.map(\.status.text) == ["Downloaded • 195.5 MB", "50% • 10.0 MB / 20.0 MB • 512 KB/s • Tap to play", "Error: no video", "Queued", "Tap to download", "Tap to download"])
         #expect(detail.episodes.map(\.label) == ["1", "2", "3", "4", "5", "5.5"])
+        #expect(detail.episodes.map(\.playable) == [true, true, false, false, false, false])
         #expect(detail.missing == [13, 15, 16]) // not the ones on their way
         #expect(detail.latest == [16])
     }

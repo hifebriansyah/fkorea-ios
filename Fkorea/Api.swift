@@ -48,6 +48,9 @@ struct Api: Equatable, Sendable {
 
     func video(_ episode: Int) -> URL { url("/video/\(episode)") }
 
+    /// An address that the server gave.
+    func address(_ path: String) -> URL { url(path) }
+
     func cover(_ drama: Int) -> URL { url("/cover/\(drama)") }
 
     /// Letters and digits stay, everything else is written as %XX (a "+" would arrive as a space).

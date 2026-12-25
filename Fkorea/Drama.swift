@@ -26,6 +26,8 @@ struct Job: Decodable, Equatable, Sendable {
     let finishedAt: Double?
     /// bytes, only for the one that is on its way
     let done, total, speed: Double?
+    /// where it can be played from before it is complete
+    let play: String?
 
     /// it is on its way or waits for its turn
     var going: Bool { ["queued", "downloading"].contains(state) }
@@ -49,6 +51,7 @@ struct Episode: Decodable, Equatable, Identifiable, Sendable {
     let job: Job?
 
     var downloaded: Bool { job?.state == "done" }
+    var playable: Bool { downloaded || job?.play != nil }
     var label: String { numberLabel(number) }
 
     enum Tone { case plain, busy, waiting, bad }
@@ -58,7 +61,7 @@ struct Episode: Decodable, Equatable, Identifiable, Sendable {
         guard let job else { return ("Tap to download", .plain) }
         switch job.state {
         case "done": return ("Downloaded • \(sizeLabel(job.size ?? 0))", .plain)
-        case "downloading": return (job.progress, .busy)
+        case "downloading": return (job.progress + (playable ? " • Tap to play" : ""), .busy)
         case "queued": return ("Queued", .waiting)
         case "error": return ("Error: \(job.error ?? "failed")", .bad)
         default: return ("Tap to download", .plain)

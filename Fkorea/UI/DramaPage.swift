@@ -92,9 +92,9 @@ struct DramaPage: View {
 
     private func tap(_ episode: Episode) {
         guard let detail else { return }
-        if episode.downloaded, remote.code != nil {
+        if episode.playable, remote.code != nil {
             Task { if await remote.send(.open(id, episode.id)) { onRemote() } }
-        } else if episode.downloaded {
+        } else if episode.playable {
             watching = Watching(title: detail.drama.title, episodes: detail.episodes, id: episode.id)
         } else if episode.job?.going != true {
             download([episode.id])
@@ -137,12 +137,12 @@ private struct EpisodeRow: View {
         let status = episode.status
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: "Episode \(episode.label)").font(.subheadline.weight(.semibold)).foregroundStyle(episode.downloaded ? Color.ink : .muted)
+                Text(verbatim: "Episode \(episode.label)").font(.subheadline.weight(.semibold)).foregroundStyle(episode.playable ? Color.ink : .muted)
                 Text(verbatim: status.text).font(.caption.monospacedDigit()).foregroundStyle(tint(status.tone)).lineLimit(2).multilineTextAlignment(.leading)
                 if let job = episode.job, job.state == "downloading" { ProgressView(value: job.part).tint(Color(hex: 0x3B82F6)).padding(.top, 3) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if episode.downloaded { Icon("play", size: 18).foregroundStyle(Color.brand) } else if episode.job?.going != true { Icon("download", size: 17).foregroundStyle(Color.muted) }
+            if episode.playable { Icon("play", size: 18).foregroundStyle(Color.brand) } else if episode.job?.going != true { Icon("download", size: 17).foregroundStyle(Color.muted) }
         }
         .padding(.horizontal, 16).padding(.vertical, 12).contentShape(.rect)
         .accessibilityElement(children: .combine)

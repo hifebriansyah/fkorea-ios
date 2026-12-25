@@ -31,18 +31,25 @@ final class Playback {
     private(set) var waiting = true
     private(set) var failed = false
     private(set) var rate: Float = 1
+    /// How much of the playing episode is on the server; less than 1 while it is still being downloaded.
+    private(set) var part = 1.0
     /// seconds until the next episode starts by itself
     private(set) var countdown: Int?
     /// the words to show now
     private(set) var line = ""
     /// the languages there are
     private(set) var languages: [String] = []
+    /// the server has none for this episode
+    private(set) var noSubtitles = false
     /// the one that is shown, or "off"
     private(set) var language = "off"
     private var subtitles: Subtitles?
+    /// it plays from the pieces of an unfinished download
+    @ObservationIgnored private var pieces = false
     private let api: Api
     @ObservationIgnored private var counting: Task<Void, Never>?
     @ObservationIgnored private var asking: Task<Void, Never>?
+    @ObservationIgnored private var following: Task<Void, Never>?
 
     init(_ watching: Watching, api: Api) {
         title = watching.title
@@ -56,7 +63,7 @@ final class Playback {
     var previous: Episode? { neighbour(-1) }
 
     /// The episode before or after this one, if it can be played.
-    private func neighbour(_ step: Int) -> Episode? { episodes.indices.contains(at + step) && episodes[at + step].downloaded ? episodes[at + step] : nil }
+    private func neighbour(_ step: Int) -> Episode? { episodes.indices.contains(at + step) && episodes[at + step].playable ? episodes[at + step] : nil }
 
     func start() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
@@ -67,6 +74,7 @@ final class Playback {
     func stop() {
         cancelNext()
         asking?.cancel()
+        following?.cancel()
         player.pause()
         player.replaceCurrentItem(with: nil)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -76,20 +84,32 @@ final class Playback {
         cancelNext()
         at = episodes.firstIndex { $0.id == wanted.id } ?? at
         (time, length, failed, waiting) = (0, 0, false, true)
-        (languages, language, subtitles, line) = ([], "off", nil, "")
-        // the address has no extension, so AVFoundation is told what it is
-        let item = AVPlayerItem(asset: AVURLAsset(url: api.video(wanted.id), options: [AVURLAssetOverrideMIMETypeKey: "video/mp4"]))
+        (languages, noSubtitles, language, subtitles, line) = ([], false, "off", nil, "")
+        following?.cancel()
+        part = 1
+        let early = wanted.downloaded ? nil : wanted.job?.play
+        pieces = early?.hasSuffix(".m3u8") == true
+        if early != nil { follow { $0.waiting.first { $0.epId == wanted.id }.map { min(0.999, $0.part) } ?? 1 } }
+        open(pieces ? AVURLAsset(url: api.address(early!)) : whole(wanted.id))
+        asking?.cancel()
+        asking = Task {
+            guard let found = try? await api.languages(wanted.id), !Task.isCancelled else { return } // plays without subtitles
+            noSubtitles = found.isEmpty
+            if found.isEmpty { return }
+            languages = found
+            await show(Subtitles.wanted(Self.kept, from: found))
+        }
+    }
+
+    // the address has no extension, so AVFoundation is told what it is
+    private func whole(_ id: Int) -> AVURLAsset { AVURLAsset(url: api.video(id), options: [AVURLAssetOverrideMIMETypeKey: "video/mp4"]) }
+
+    private func open(_ asset: AVURLAsset) {
+        let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = .timeDomain
         player.replaceCurrentItem(with: item)
         player.defaultRate = rate
         player.play()
-        asking?.cancel()
-        asking = Task {
-            let found = (try? await api.languages(wanted.id)) ?? []
-            if Task.isCancelled || found.isEmpty { return }
-            languages = found
-            await show(Subtitles.wanted(Self.kept, from: found))
-        }
     }
 
     /// The language chosen last, for the next episode too.
@@ -113,9 +133,28 @@ final class Playback {
         if !Task.isCancelled { subtitles = found }
     }
 
+    /// Asks how far the download is, until it is over.
+    private func follow(_ ask: @escaping @MainActor (Downloads) -> Double) {
+        part = 0
+        following = Task {
+            while !Task.isCancelled, part < 1 {
+                if let now = try? await api.downloads(), !Task.isCancelled { part = ask(now) }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
     /// Reads where the player is; the screen calls it a few times a second.
     func look() {
         guard let item = player.currentItem else { return }
+        if item.status == .failed, pieces {
+            // the server forgets the pieces some time after the download: go on with the MP4
+            pieces = false
+            let reached = time
+            open(whole(episode.id))
+            player.seek(to: CMTime(seconds: reached, preferredTimescale: 600))
+            return
+        }
         let now = player.currentTime().seconds, all = item.duration.seconds
         if now.isFinite, now != time { time = now }
         if all.isFinite, all != length { length = all }
@@ -141,7 +180,9 @@ final class Playback {
 
     func go(to seconds: Double) {
         cancelNext()
-        let target = min(max(0, seconds), length > 0 ? length : seconds)
+        // while it is still being downloaded, only the part that is on the server can be reached
+        let end = part < 1 ? max(time, length * part - 30) : length
+        let target = min(max(0, seconds), length > 0 ? end : seconds)
         time = target
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
